@@ -9,7 +9,7 @@
   html,body{margin:0;height:100%;overflow:hidden;color:var(--text);
     background:radial-gradient(1200px 1000px at 50% 45%, #0a0a0c 0%, #000 72%);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
-  canvas{display:block;cursor:grab} canvas.grab{cursor:grabbing}
+  canvas{display:block;cursor:grab;touch-action:none} canvas.grab{cursor:grabbing}
   #top{position:fixed;top:14px;left:16px;right:16px;display:flex;gap:12px;align-items:flex-start;z-index:5;pointer-events:none}
   #title h1{font-size:18px;font-weight:700;margin:0;letter-spacing:.2px;color:#ffffff;max-width:440px;line-height:1.28}
   #title p{margin:5px 0 0;font-size:12px;color:var(--muted);letter-spacing:.3px}
@@ -49,7 +49,7 @@
   #assistant .chip:hover{border-color:#666;color:#fff}
   #assistant .chip .lc{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
   #cube{position:fixed;right:16px;bottom:16px;width:84px;height:84px;z-index:7}
-  #cube canvas{width:84px;height:84px;cursor:pointer;display:block}
+  #cube canvas{width:84px;height:84px;cursor:pointer;display:block;touch-action:none}
   #timeline{position:fixed;right:108px;bottom:14px;height:88px;z-index:6}
   #timeline svg{display:block}
   #timeline .hit{cursor:pointer}
@@ -200,6 +200,9 @@ window.addEventListener('mousemove',e=>{if(!cdrag)return;const dx=e.clientX-clas
 window.addEventListener('mouseup',e=>{if(!cdrag)return;cdrag=false;
   if(!cmoved){const r=mini.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
     for(let i=cubeHit.length-1;i>=0;i--){if(pip([mx,my],cubeHit[i].poly)){goView(cubeHit[i].name);break;}}}});
+mini.addEventListener('touchstart',e=>{cdrag=true;cmoved=false;viewLock=false;target=null;clast={x:e.touches[0].clientX,y:e.touches[0].clientY};e.stopPropagation();},{passive:false});
+mini.addEventListener('touchmove',e=>{if(!cdrag)return;const t=e.touches[0],dx=t.clientX-clast.x,dy=t.clientY-clast.y;if(Math.abs(dx)+Math.abs(dy)>3)cmoved=true;yaw+=dx*0.011;pitch=Math.max(-1.5,Math.min(1.5,pitch+dy*0.011));clast={x:t.clientX,y:t.clientY};e.preventDefault();},{passive:false});
+mini.addEventListener('touchend',e=>{if(!cdrag)return;cdrag=false;if(!cmoved&&e.changedTouches.length){const t=e.changedTouches[0],r=mini.getBoundingClientRect(),mx=t.clientX-r.left,my=t.clientY-r.top;for(let i=cubeHit.length-1;i>=0;i--){if(pip([mx,my],cubeHit[i].poly)){goView(cubeHit[i].name);break;}}}},{passive:false});
 function hexA(hex,a){const h=hex.replace('#','');return `rgba(${parseInt(h.substr(0,2),16)},${parseInt(h.substr(2,2),16)},${parseInt(h.substr(4,2),16)},${a})`;}
 function mix(hex,t,white){const h=hex.replace('#','');let r=parseInt(h.substr(0,2),16),g=parseInt(h.substr(2,2),16),b=parseInt(h.substr(4,2),16);
   const tg=white?255:0; r=Math.round(r+(tg-r)*t);g=Math.round(g+(tg-g)*t);b=Math.round(b+(tg-b)*t);return `rgb(${r},${g},${b})`;}
@@ -314,6 +317,15 @@ addEventListener('mouseup',e=>{
   dragging=false;cv.classList.remove('grab');
 });
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(0.4,Math.min(3.2,zoom*(e.deltaY<0?1.12:1/1.12)));},{passive:false});
+// ---- touch (mobile): 1 finger = orbit, 2 fingers = pinch zoom, tap = select ----
+function dist2(ts){return Math.hypot(ts[0].clientX-ts[1].clientX,ts[0].clientY-ts[1].clientY);}
+let pinchD=0;
+cv.addEventListener('touchstart',e=>{if(e.touches.length===1){dragging=true;moved=false;viewLock=false;target=null;last={x:e.touches[0].clientX,y:e.touches[0].clientY};}else if(e.touches.length===2){dragging=false;pinchD=dist2(e.touches);}},{passive:false});
+cv.addEventListener('touchmove',e=>{
+  if(e.touches.length>=2){const d=dist2(e.touches);if(pinchD)zoom=Math.max(0.4,Math.min(3.2,zoom*(d/pinchD)));pinchD=d;e.preventDefault();}
+  else if(e.touches.length===1&&dragging){const t=e.touches[0],dx=t.clientX-last.x,dy=t.clientY-last.y;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;yaw+=dx*0.006;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*0.006));last={x:t.clientX,y:t.clientY};e.preventDefault();}
+},{passive:false});
+cv.addEventListener('touchend',e=>{if(dragging&&!moved&&e.changedTouches.length){const t=e.changedTouches[0],n=nodeAt(t.clientX,t.clientY);if(n)select(n.id);else{selId=null;pinned=null;hidePanel();aHide();}}if(e.touches.length===0){dragging=false;pinchD=0;}},{passive:false});
 
 // ---------- panel ----------
 const panel=document.getElementById('panel');
